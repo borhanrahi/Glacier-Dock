@@ -231,11 +231,13 @@ select {
   background: rgba(148, 163, 184, 0.4);
 }
 
-/* Bleed-free obsidian glass surface for standalone floating panels. */
+/* Bleed-free obsidian glass surface for standalone floating panels.
+   Fully opaque on purpose: the host windows are transparent for their rounded
+   corners, and anything less than 1.0 lets desktop text ghost through the UI. */
 .glacier-panel-glass {
   background:
     radial-gradient(ellipse 85% 45% at 50% -10%, rgba(56, 189, 248, 0.13), transparent 65%),
-    linear-gradient(180deg, rgba(13, 18, 30, 0.985) 0%, rgba(8, 11, 19, 0.995) 100%);
+    linear-gradient(180deg, #0d121e 0%, #080b13 100%);
   box-shadow:
     0 24px 60px rgba(0, 0, 0, 0.65),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -249,7 +251,7 @@ select {
    base under the themed gradient or desktop content shows through the UI. */
 .glacier-modal-glass {
   background:
-    linear-gradient(180deg, rgba(12, 17, 28, 0.94) 0%, rgba(7, 10, 17, 0.97) 100%),
+    linear-gradient(180deg, rgba(12, 17, 28, 0.99) 0%, rgba(7, 10, 17, 1) 100%),
     var(--glacier-dock-bg, var(--glacier-surface));
   backdrop-filter: blur(var(--glacier-blur)) saturate(var(--glacier-saturation));
   box-shadow:

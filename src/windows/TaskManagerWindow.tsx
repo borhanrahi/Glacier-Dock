@@ -41,27 +41,62 @@ type Tab = "CPU" | "Memory" | "GPU & Energy" | "Startup & Ports";
 const TABS: Tab[] = ["CPU", "Memory", "GPU & Energy", "Startup & Ports"];
 const HISTORY = 60;
 
-function Sparkline({ values, color }: { values: number[]; color: string }) {
+/** Filled history graph. The domain is pinned at 100% so a quiet machine reads
+ *  as quiet instead of looking as busy as a loaded one. */
+function Sparkline({ values, color, fill }: { values: number[]; color: string; fill: string }) {
   if (values.length < 2) return null;
-  const max = Math.max(1, ...values);
-  const points = values
-    .map((value, index) => {
-      const x = (index / (values.length - 1)) * 100;
-      const y = 100 - (value / max) * 100;
-      return `${x.toFixed(2)},${y.toFixed(2)}`;
-    })
-    .join(" ");
+  const max = Math.max(100, ...values);
+  const points = values.map((value, index) => {
+    const x = (index / (values.length - 1)) * 100;
+    const y = 100 - (Math.min(value, max) / max) * 100;
+    return `${x.toFixed(2)},${y.toFixed(2)}`;
+  });
+  const line = points.join(" ");
   return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-10 w-full">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-11 w-full">
+      <polygon points={`0,100 ${line} 100,100`} fill={fill} />
       <polyline
-        points={points}
+        points={line}
         fill="none"
         stroke={color}
         strokeWidth="1.6"
         vectorEffect="non-scaling-stroke"
         strokeLinejoin="round"
+        strokeLinecap="round"
       />
     </svg>
+  );
+}
+
+/** One live gauge card: label, percentage, filled history. */
+function StatCard({
+  label,
+  value,
+  color,
+  fill,
+  values,
+}: {
+  label: string;
+  value: number;
+  color: string;
+  fill: string;
+  values: number[];
+}) {
+  return (
+    <div className="relative overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 pb-1.5 pt-2">
+      <div className="flex items-baseline justify-between">
+        <span className="text-[9px] font-semibold uppercase tracking-[0.16em] opacity-45">
+          {label}
+        </span>
+        <span className="text-[15px] font-semibold leading-none tabular-nums" style={{ color }}>
+          {Math.round(value)}
+          <span className="ml-0.5 text-[9px] opacity-60">%</span>
+        </span>
+      </div>
+      <div className="-mx-1 mt-1">
+        <Sparkline values={values} color={color} fill={fill} />
+      </div>
+    </div>
   );
 }
 
@@ -197,12 +232,34 @@ export default function TaskManagerWindow() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 6, scale: 0.97, transition: { duration: 0.09 } }}
           transition={MAC_MODAL_SPRING}
-          className="glacier-panel-glass relative flex h-full w-full flex-col overflow-hidden rounded-[18px] will-change-transform"
+          className="glacier-panel-glass dark relative flex h-full w-full flex-col overflow-hidden rounded-[18px] will-change-transform"
         >
           <span className="glacier-dock-sheen" aria-hidden />
-          <header data-tauri-drag-region className="flex cursor-move items-center gap-3 border-b border-white/10 px-4 py-2.5">
-            <span className="text-xs font-semibold tracking-wide">Glacier Activity Monitor</span>
-            <nav className="ml-3 flex gap-1">
+          <header
+            data-tauri-drag-region
+            className="flex cursor-move items-center gap-3 border-b border-white/[0.08] py-2 pl-3.5 pr-2"
+          >
+            <span
+              aria-hidden
+              className="grid size-7 shrink-0 place-items-center rounded-[9px] text-[13px] shadow-sm"
+              style={{ background: "var(--glacier-aurora)", color: "#08111d" }}
+            >
+              ❄
+            </span>
+            <div className="min-w-0 leading-tight">
+              <span className="flex items-center gap-1.5 text-[12px] font-semibold tracking-wide">
+                Activity Monitor
+                <span className="flex items-center gap-1 rounded-full bg-emerald-400/10 px-1.5 py-px text-[8px] font-semibold uppercase tracking-[0.12em] text-emerald-300/90">
+                  <span className="size-1 rounded-full bg-emerald-400" />
+                  live
+                </span>
+              </span>
+              <span className="mt-0.5 block text-[9px] uppercase tracking-[0.14em] opacity-40">
+                {snapshot.processes.length} processes · {Math.round(memoryPercent)}% memory
+              </span>
+            </div>
+
+            <nav className="ml-2 flex items-center gap-0.5 rounded-full border border-white/[0.06] bg-black/25 p-0.5">
               {TABS.map((entry) => {
                 const active = entry === tab;
                 return (
@@ -210,18 +267,19 @@ export default function TaskManagerWindow() {
                     key={entry}
                     type="button"
                     onClick={() => setTab(entry)}
-                    className="relative rounded-full px-2.5 py-1 text-[10px] transition-colors"
-                    style={{
-                      background: active ? "transparent" : "rgba(255,255,255,0.08)",
-                      color: active ? "#08111d" : "inherit",
-                      fontWeight: active ? 600 : 400,
-                    }}
+                    aria-pressed={active}
+                    className={`relative rounded-full px-2.5 py-1 text-[10px] transition-colors ${
+                      active
+                        ? "font-semibold"
+                        : "text-white/55 hover:bg-white/[0.06] hover:text-white/85"
+                    }`}
+                    style={active ? { color: "#08111d" } : undefined}
                   >
                     {active && (
                       <motion.span
                         layoutId="activity-tab-pill"
                         transition={MAC_TAB_SPRING}
-                        className="absolute inset-0 rounded-full"
+                        className="absolute inset-0 rounded-full shadow-[0_1px_8px_rgba(56,189,248,0.35)]"
                         style={{ background: "var(--glacier-aurora-line)" }}
                       />
                     )}
@@ -230,43 +288,34 @@ export default function TaskManagerWindow() {
                 );
               })}
             </nav>
-            <span className="ml-auto text-[9px] tabular-nums opacity-50">
-              {snapshot.processes.length} processes
-            </span>
-            {/* Same liquid-glass chrome as Settings; no boxy caption buttons. */}
-            <WindowControls
-              showMaximize={false}
-              onClose={dismiss}
-              className="ml-1"
-            />
+
+            <WindowControls showMaximize={false} onClose={dismiss} className="ml-auto" />
           </header>
 
-      <div className="grid grid-cols-2 gap-3 px-4 py-2">
-        <div>
-          <div className="flex justify-between text-[9px] opacity-60">
-            <span>CPU</span>
-            <span className="tabular-nums">
-              {history.cpu.length ? history.cpu[history.cpu.length - 1].toFixed(0) : 0}%
-            </span>
-          </div>
-          <Sparkline values={history.cpu} color="var(--glacier-accent)" />
-        </div>
-        <div>
-          <div className="flex justify-between text-[9px] opacity-60">
-            <span>Memory</span>
-            <span className="tabular-nums">{memoryPercent.toFixed(0)}%</span>
-          </div>
-          <Sparkline values={history.ram} color="#A78BFA" />
-        </div>
+      <div className="grid grid-cols-2 gap-2.5 px-3 pt-3">
+        <StatCard
+          label="CPU"
+          value={history.cpu.length ? history.cpu[history.cpu.length - 1] : 0}
+          color="var(--glacier-accent)"
+          fill="rgba(56, 189, 248, 0.14)"
+          values={history.cpu}
+        />
+        <StatCard
+          label="Memory"
+          value={memoryPercent}
+          color="#A78BFA"
+          fill="rgba(167, 139, 250, 0.14)"
+          values={history.ram}
+        />
       </div>
 
       {error && (
-        <div className="mx-4 mb-2 rounded bg-red-500/15 px-2 py-1 text-[10px] text-red-200">
+        <div className="mx-3 mt-2 rounded-lg border border-rose-400/20 bg-rose-500/10 px-2.5 py-1.5 text-[10px] leading-snug text-rose-200">
           {error}
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2">
+      <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-1">
         {tab === "GPU & Energy" ? (
           <div className="px-4 py-10 text-center text-[11px] leading-relaxed opacity-60">
             Per-process GPU and energy counters need ETW providers (D3DKMT + Energy
@@ -329,13 +378,13 @@ export default function TaskManagerWindow() {
           </div>
         ) : (
           <table className="w-full border-separate border-spacing-y-0.5 text-left text-[11px]">
-            <thead className="sticky top-0 bg-[var(--glacier-elevated)] text-[9px] uppercase tracking-wider opacity-50">
+            <thead className="sticky top-0 z-10 text-[9px] uppercase tracking-[0.12em] text-white/40">
               <tr>
-                <th className="px-2 py-1 font-medium">Name</th>
-                <th className="w-16 px-2 py-1 text-right font-medium">PID</th>
-                <th className="w-16 px-2 py-1 text-right font-medium">CPU</th>
-                <th className="w-20 px-2 py-1 text-right font-medium">Memory</th>
-                <th className="w-20 px-2 py-1 text-right font-medium">Impact</th>
+                <th className="bg-[#0b0f18] px-2 pb-1.5 pt-1 font-medium">Name</th>
+                <th className="w-16 bg-[#0b0f18] px-2 pb-1.5 pt-1 text-right font-medium">PID</th>
+                <th className="w-16 bg-[#0b0f18] px-2 pb-1.5 pt-1 text-right font-medium">CPU</th>
+                <th className="w-20 bg-[#0b0f18] px-2 pb-1.5 pt-1 text-right font-medium">Memory</th>
+                <th className="w-20 bg-[#0b0f18] px-2 pb-1.5 pt-1 text-right font-medium">Impact</th>
               </tr>
             </thead>
             <tbody>
@@ -347,11 +396,17 @@ export default function TaskManagerWindow() {
                   <tr
                     key={`${row.pid}-${row.name}`}
                     onClick={() => setSelected(row.pid)}
-                    className="cursor-default rounded"
-                    style={{
-                      background:
-                        selected === row.pid ? "rgba(56,189,248,0.16)" : "transparent",
-                    }}
+                    className={`cursor-default transition-colors ${
+                      selected === row.pid ? "" : "hover:bg-white/[0.04]"
+                    }`}
+                    style={
+                      selected === row.pid
+                        ? {
+                            background: "rgba(56,189,248,0.12)",
+                            boxShadow: "inset 2px 0 0 var(--glacier-accent)",
+                          }
+                        : undefined
+                    }
                   >
                     <td className="px-2 py-1">
                       <div
@@ -401,17 +456,23 @@ export default function TaskManagerWindow() {
                       {formatBytes(row.ramBytes)}
                     </td>
                     <td className="px-2 py-1 text-right">
-                      <span
-                        className="rounded-full px-1.5 text-[8px]"
-                        style={{
-                          background:
-                            row.impact === "High"
-                              ? "rgba(248,113,113,0.2)"
-                              : row.impact === "Moderate"
-                                ? "rgba(250,204,21,0.18)"
-                                : "rgba(52,211,153,0.18)",
-                        }}
-                      >
+                                              <span
+                          className="rounded-full px-1.5 py-0.5 text-[8px] font-medium"
+                          style={{
+                            background:
+                              row.impact === "High"
+                                ? "rgba(248,113,113,0.18)"
+                                : row.impact === "Moderate"
+                                  ? "rgba(250,204,21,0.16)"
+                                  : "rgba(52,211,153,0.16)",
+                            color:
+                              row.impact === "High"
+                                ? "#fecaca"
+                                : row.impact === "Moderate"
+                                  ? "#fde68a"
+                                  : "#a7f3d0",
+                          }}
+                        >
                         {row.impact}
                       </span>
                     </td>
@@ -423,15 +484,15 @@ export default function TaskManagerWindow() {
         )}
       </div>
 
-      <footer className="flex items-center gap-2 border-t border-white/10 px-3 py-2">
-        <span className="mr-auto text-[9px] opacity-45">
+      <footer className="flex items-center gap-1.5 border-t border-white/[0.08] bg-black/20 px-3 py-2">
+        <span className="mr-auto text-[9px] uppercase tracking-[0.12em] opacity-40">
           {selected ? `PID ${selected}` : "Select a process"}
         </span>
         <button
           type="button"
           disabled={selected === null}
           onClick={() => action("reveal")}
-          className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] disabled:opacity-30"
+          className="rounded-full bg-white/[0.07] px-2.5 py-1 text-[10px] transition-colors hover:bg-white/[0.14] disabled:opacity-30 disabled:hover:bg-white/[0.07]"
         >
           Open file location
         </button>
@@ -439,7 +500,7 @@ export default function TaskManagerWindow() {
           type="button"
           disabled={selected === null}
           onClick={() => action("suspend")}
-          className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] disabled:opacity-30"
+          className="rounded-full bg-white/[0.07] px-2.5 py-1 text-[10px] transition-colors hover:bg-white/[0.14] disabled:opacity-30 disabled:hover:bg-white/[0.07]"
         >
           Suspend
         </button>
@@ -447,7 +508,7 @@ export default function TaskManagerWindow() {
           type="button"
           disabled={selected === null}
           onClick={() => action("resume")}
-          className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] disabled:opacity-30"
+          className="rounded-full bg-white/[0.07] px-2.5 py-1 text-[10px] transition-colors hover:bg-white/[0.14] disabled:opacity-30 disabled:hover:bg-white/[0.07]"
         >
           Resume
         </button>
@@ -455,7 +516,7 @@ export default function TaskManagerWindow() {
           type="button"
           disabled={selected === null}
           onClick={() => action("kill")}
-          className="rounded-full bg-amber-400/20 px-2.5 py-1 text-[10px] text-amber-100 disabled:opacity-30"
+          className="rounded-full bg-amber-400/20 px-2.5 py-1 text-[10px] text-amber-100 transition-colors hover:bg-amber-400/30 disabled:opacity-30 disabled:hover:bg-amber-400/20"
         >
           End task
         </button>
@@ -463,7 +524,7 @@ export default function TaskManagerWindow() {
           type="button"
           disabled={selected === null}
           onClick={() => action("tree")}
-          className="rounded-full bg-red-500/25 px-2.5 py-1 text-[10px] text-red-100 disabled:opacity-30"
+          className="rounded-full bg-red-500/25 px-2.5 py-1 text-[10px] text-red-100 transition-colors hover:bg-red-500/40 disabled:opacity-30 disabled:hover:bg-red-500/25"
         >
           End process tree
         </button>

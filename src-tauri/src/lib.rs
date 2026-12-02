@@ -1395,6 +1395,14 @@ fn emit_window_show(app: &AppHandle, label: &str) {
     }
 }
 
+/// Large panels behave like normal application windows: other apps may cover
+/// them, they show in the taskbar and Alt-Tab, and they are not pinned above
+/// everything. Small popovers (flyouts, previews, Spotlight) stay floating
+/// tool windows anchored to the dock.
+fn is_windowed_panel(label: &str) -> bool {
+    matches!(label, "task-manager")
+}
+
 /// Create (or fetch) a utility window hidden so callers can size/position it
 /// before showing without a screen-center flash.
 fn ensure_window_hidden(
@@ -1411,6 +1419,7 @@ fn ensure_window_hidden(
         return Some(window);
     }
 
+    let windowed = is_windowed_panel(label);
     let window = WebviewWindowBuilder::new(
         app,
         label,
@@ -1423,8 +1432,10 @@ fn ensure_window_hidden(
     .transparent(true)
     .decorations(false)
     .shadow(false)
-    .always_on_top(true)
-    .skip_taskbar(true)
+    // Windowed panels stay in the normal z-order and taskbar, so opening an
+    // app over the Activity Monitor behaves like Windows, not like a HUD.
+    .always_on_top(!windowed)
+    .skip_taskbar(!windowed)
     .resizable(false)
     .focused(focused)
     .visible(false)
@@ -1452,7 +1463,7 @@ unsafe extern "system" fn borderless_subclass_proc(
     wparam: windows::Win32::Foundation::WPARAM,
     lparam: windows::Win32::Foundation::LPARAM,
     id: usize,
-    _data: usize,
+    data: usize,
 ) -> windows::Win32::Foundation::LRESULT {
     use windows::Win32::Foundation::{LPARAM, LRESULT};
     use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass};
@@ -1484,7 +1495,12 @@ unsafe extern "system" fn borderless_subclass_proc(
                 | WS_EX_WINDOWEDGE.0
                 | WS_EX_CLIENTEDGE.0
                 | WS_EX_DLGMODALFRAME.0;
-            styles.style_new = (styles.style_new & !edge) | WS_EX_TOOLWINDOW.0;
+            let shell = if data == 1 {
+                WS_EX_APPWINDOW.0
+            } else {
+                WS_EX_TOOLWINDOW.0
+            };
+            styles.style_new = (styles.style_new & !edge) | shell;
             return LRESULT(0);
         }
     }
@@ -1537,8 +1553,11 @@ fn apply_borderless_frame(window: &WebviewWindow) {
 
     let Ok(hwnd) = window.hwnd() else { return };
     let hwnd = HWND(hwnd.0);
+    // Passed to the subclass so the style guard knows whether Explorer should
+    // list this window (app window) or treat it as a tool window.
+    let taskbar = is_windowed_panel(window.label()) as usize;
     unsafe {
-        let _ = SetWindowSubclass(hwnd, Some(borderless_subclass_proc), BORDERLESS_SUBCLASS_ID, 0);
+        let _ = SetWindowSubclass(hwnd, Some(borderless_subclass_proc), BORDERLESS_SUBCLASS_ID, taskbar);
 
         let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
         let framed: isize = (WS_BORDER.0
@@ -1555,11 +1574,12 @@ fn apply_borderless_frame(window: &WebviewWindow) {
             | WS_EX_WINDOWEDGE.0
             | WS_EX_CLIENTEDGE.0
             | WS_EX_DLGMODALFRAME.0) as isize;
-        let _ = SetWindowLongPtrW(
-            hwnd,
-            GWL_EXSTYLE,
-            (ex_style & !ex_edge) | WS_EX_TOOLWINDOW.0 as isize,
-        );
+        let shell = if taskbar == 1 {
+            WS_EX_APPWINDOW.0
+        } else {
+            WS_EX_TOOLWINDOW.0
+        };
+        let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (ex_style & !ex_edge) | shell as isize);
 
         let ncrp = DWMNCRP_DISABLED;
         let _ = DwmSetWindowAttribute(

@@ -5,12 +5,12 @@
  * dock strip updates immediately without a restart.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { AnimatePresence, motion } from "motion/react";
 
-import { GlassButton } from "@/components/liquid-glass";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 
 import glacier, { type InstalledWidget } from "../sdk/bridge";
 import { MAC_MODAL_SPRING, useWindowMotion } from "../sdk/motion";
@@ -19,6 +19,7 @@ import {
   CATEGORY_ORDER,
   WIDGETS,
   searchWidgets,
+  widgetComponent,
   widgetMeta,
   type WidgetCategory,
 } from "../widgets/registry";
@@ -36,6 +37,11 @@ export default function WidgetGalleryWindow() {
   const [category, setCategory] = useState<WidgetCategory | "all">("all");
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  // A widget opens in a glass modal preview first; from there it can be
+  // pinned, or sent to its own always-on-top flyout window.
+  const [preview, setPreview] = useState<string | null>(null);
+  const previewRef = useRef<string | null>(null);
+  previewRef.current = preview;
 
   const reload = useCallback(() => {
     glacier.store
@@ -58,7 +64,9 @@ export default function WidgetGalleryWindow() {
       .then((fn) => (unlistenChanged = fn))
       .catch(() => {});
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") dismiss();
+      if (event.key !== "Escape") return;
+      if (previewRef.current) setPreview(null);
+      else dismiss();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
@@ -89,7 +97,9 @@ export default function WidgetGalleryWindow() {
     void setDockWidgets(next);
   };
 
-  const open = (id: string) => {
+  const open = (id: string) => setPreview(id);
+
+  const openFlyout = (id: string) => {
     const meta = widgetMeta(id);
     invoke("open_widget", {
       id,
@@ -296,6 +306,100 @@ export default function WidgetGalleryWindow() {
             <footer className="relative border-t border-white/[0.08] px-4 py-2 text-[10px] opacity-55">
               {message || "Tip: pin a widget to keep it one click away on the dock."}
             </footer>
+
+            {/* A widget opens in place, on a card of liquid glass, before it is put on the desktop. */}
+            <AnimatePresence>
+              {preview &&
+                (() => {
+                  const meta = widgetMeta(preview);
+                  const Widget = widgetComponent(preview);
+                  if (!meta || !Widget) return null;
+                  const pinnedNow = pinned.includes(preview);
+                  return (
+                    <motion.div
+                      key="widget-preview"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label={`${meta.name} preview`}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0, transition: { duration: 0.1 } }}
+                      transition={{ duration: 0.12 }}
+                      onClick={() => setPreview(null)}
+                      className="absolute inset-0 z-40 grid place-items-center bg-[#04070d]/65 p-4 backdrop-blur-md"
+                    >
+                      <motion.div
+                        initial={{ opacity: 0, y: 14, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 8, scale: 0.97, transition: { duration: 0.1 } }}
+                        transition={MAC_MODAL_SPRING}
+                        onClick={(event) => event.stopPropagation()}
+                        className="w-full max-w-[520px]"
+                      >
+                        <GlassCard
+                          material="clear"
+                          className="relative overflow-hidden rounded-[26px] text-[var(--glacier-text)]"
+                        >
+                          <header className="flex items-center gap-2.5 px-4 pt-3.5 pb-2">
+                            <span className="grid size-9 place-items-center rounded-xl bg-[var(--glacier-accent)]/20 text-base">
+                              {CATEGORY_META[meta.category].glyph}
+                            </span>
+                            <div className="min-w-0 leading-tight">
+                              <h2 className="truncate text-[13px] font-semibold">{meta.name}</h2>
+                              <p className="text-[10px] opacity-55">
+                                {CATEGORY_META[meta.category].label} · {meta.width}×{meta.height}
+                              </p>
+                            </div>
+                            <GlassButton
+                              size="sm"
+                              aria-label="Close preview"
+                              title="Close preview"
+                              className="ml-auto w-8 !px-0"
+                              icon={<span aria-hidden>×</span>}
+                              onClick={() => setPreview(null)}
+                            />
+                          </header>
+
+                          <div className="px-3">
+                            <div
+                              className="relative overflow-hidden rounded-2xl border border-white/10 bg-black/25"
+                              style={{ height: Math.min(Math.max(meta.height, 190), 320) }}
+                            >
+                              <Suspense
+                                fallback={
+                                  <div className="grid h-full place-items-center text-[11px] opacity-60">
+                                    Loading {meta.name}…
+                                  </div>
+                                }
+                              >
+                                <Widget />
+                              </Suspense>
+                            </div>
+                            <p className="px-1 py-2.5 text-[11px] leading-snug opacity-60">{meta.description}</p>
+                          </div>
+
+                          <footer className="flex items-center gap-2 px-3.5 pb-3.5">
+                            <GlassButton size="sm" onClick={() => togglePin(preview)}>
+                              {pinnedNow ? "Unpin from dock" : "Pin to dock"}
+                            </GlassButton>
+                            <GlassButton
+                              size="sm"
+                              material="tinted"
+                              className="bg-[var(--glacier-accent)] font-semibold text-slate-950"
+                              onClick={() => {
+                                openFlyout(preview);
+                                setPreview(null);
+                              }}
+                            >
+                              Open on desktop
+                            </GlassButton>
+                          </footer>
+                        </GlassCard>
+                      </motion.div>
+                    </motion.div>
+                  );
+                })()}
+            </AnimatePresence>
           </div>
         </motion.div>
       )}

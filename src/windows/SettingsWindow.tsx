@@ -16,6 +16,7 @@ import {
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { motion } from "motion/react";
 import {
   Activity,
@@ -30,6 +31,7 @@ import {
 } from "lucide-react";
 
 import { GlassButton, GlassTabs } from "@/components/liquid-glass";
+import { WindowControls } from "@/components/WindowControls";
 import { RangeSlider } from "@/components/liquid-glass/controls/RangeSlider";
 import { Switch } from "@/components/liquid-glass/controls/Switch";
 
@@ -474,9 +476,8 @@ export default function SettingsWindow() {
             >
               Launchpad
             </GlassButton>
-            <GlassButton size="sm" onClick={() => glacier.system.hide().catch(() => {})}>
-              Close
-            </GlassButton>
+            <span aria-hidden className="mx-1 h-5 w-px bg-white/10" />
+            <WindowControls />
           </div>
         </header>
 
@@ -552,6 +553,17 @@ export default function SettingsWindow() {
           </div>
         </footer>
       </main>
+
+      {/* Frameless windows lose the caption's resize edge: keep a corner grip. */}
+      <span
+        role="presentation"
+        onPointerDown={(event) => {
+          event.preventDefault();
+          getCurrentWindow().startResizeDragging("SouthEast").catch(() => {});
+        }}
+        className="absolute bottom-0 right-0 z-30 size-4 cursor-nwse-resize"
+        aria-hidden
+      />
     </div>
     </AccentContext.Provider>
   );

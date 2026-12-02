@@ -9,6 +9,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { AnimatePresence, motion } from "motion/react";
 
+import { GlassButton } from "@/components/liquid-glass";
+
 import { MAC_MODAL_SPRING, useWindowMotion } from "../sdk/motion";
 import { widgetComponent, widgetMeta } from "../widgets/registry";
 
@@ -94,14 +96,14 @@ export default function WidgetFlyoutWindow() {
           >
             <Widget />
           </Suspense>
-          <button
-            type="button"
+          <GlassButton
+            size="sm"
+            aria-label="Close widget"
             title="Close"
             onClick={dismiss}
-            className="absolute right-1.5 top-1.5 z-30 grid size-5 place-items-center rounded-full bg-black/30 text-[10px] text-white/70 transition-colors hover:bg-black/60"
-          >
-            ×
-          </button>
+            className="absolute right-1.5 top-1.5 z-30 !h-6 !w-6 !px-0 text-white/80 hover:text-rose-200"
+            icon={<span aria-hidden className="text-[10px] leading-none">×</span>}
+          />
         </motion.div>
       )}
     </AnimatePresence>

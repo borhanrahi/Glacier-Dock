@@ -151,10 +151,13 @@ export function WidgetFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="glacier-modal-glass relative flex h-full w-full flex-col gap-2 overflow-hidden rounded-2xl p-3 text-[var(--glacier-text)]">
+    <div className="glacier-modal-glass relative flex h-full w-full flex-col gap-2 overflow-hidden rounded-2xl p-3 text-[var(--glacier-text)] ring-1 ring-inset ring-white/[0.06]">
       <span className="glacier-dock-sheen" aria-hidden />
-      <header className="relative flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--glacier-text-muted)]">
+      <header
+        data-tauri-drag-region="deep"
+        className="relative flex cursor-move select-none items-center justify-between gap-2"
+      >
+        <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--glacier-text-muted)]">
           {title}
         </span>
         <span className="flex items-center gap-1.5">

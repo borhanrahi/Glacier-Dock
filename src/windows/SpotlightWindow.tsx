@@ -223,8 +223,16 @@ export default function SpotlightWindow() {
               arrive
               onAction={onAction}
               empty="Nothing matched"
-              material="tinted"
-              className="w-full bg-[#111827] text-slate-100"
+              // `tinted` takes its colour from the field's own background, which this kit
+              // keeps on the layer, not the host: the field (and the results it grows into)
+              // would be see-through. Clear glass carries its own dark tint instead.
+              material="clear"
+              tint={0.92}
+              blur={18}
+              // The field reads its surface colour from this element: give it the
+              // dark it should tint, or the glass picks a light tone on a
+              // transparent window and the whole list washes out.
+              className="w-full bg-[#0b1220] text-slate-100"
             />
             {(error || status) && (
               <div className="glacier-panel-glass mx-1 mt-1 rounded-[12px] px-3 py-1.5 text-[11px]">
@@ -235,7 +243,7 @@ export default function SpotlightWindow() {
                 )}
               </div>
             )}
-            <div className="mt-1.5 flex items-center justify-between px-2 text-[9.5px] uppercase tracking-wider text-slate-400/70">
+            <div className="mt-2 flex items-center justify-between rounded-full border border-white/10 bg-[#0b1220]/85 px-3 py-1 text-[10px] uppercase tracking-wider text-slate-300/80 backdrop-blur-md">
               <span>↑↓ to move · ↵ to open</span>
               <span>esc to close</span>
             </div>

@@ -1076,7 +1076,9 @@ async fn open_settings(app: AppHandle) {
     .title("Glacier Settings")
     .inner_size(1040.0, 700.0)
     .min_inner_size(880.0, 600.0)
-    .decorations(true)
+    // Frameless: the app draws its own glass title bar (see WindowControls).
+    .decorations(false)
+    .shadow(true)
     .resizable(true)
     .transparent(false)
     .background_color(tauri::window::Color(9, 13, 22, 255))
@@ -1087,14 +1089,15 @@ async fn open_settings(app: AppHandle) {
         if let Ok(hwnd) = window.hwnd() {
             use windows::Win32::Foundation::HWND;
             use windows::Win32::Graphics::Dwm::{
-                DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE,
             };
-            let dark: i32 = 1;
+            // Windows 11: keep the rounded frame now that the caption is gone.
+            let round: i32 = 2; // DWMWCP_ROUND
             unsafe {
                 let _ = DwmSetWindowAttribute(
                     HWND(hwnd.0),
-                    DWMWA_USE_IMMERSIVE_DARK_MODE,
-                    &dark as *const i32 as *const _,
+                    DWMWA_WINDOW_CORNER_PREFERENCE,
+                    &round as *const i32 as *const _,
                     std::mem::size_of::<i32>() as u32,
                 );
             }

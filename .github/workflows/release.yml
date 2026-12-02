@@ -91,7 +91,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: ${{ github.workflow }}-${{ github.sha }}-${{ matrix.artifact }}
+      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.artifact }}
       cancel-in-progress: true
     strategy:
       fail-fast: false
@@ -117,6 +117,47 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # 1. Cache & install Linux system libraries (only re-downloads if package list changes)
+      - name: Cache Linux apt packages
+        if: startsWith(matrix.os, 'ubuntu')
+        uses: actions/cache@v4
+        with:
+          path: /var/cache/apt/archives
+          key: ubuntu-22.04-apt-webkit4.1-v1
+
+      - name: Install Linux build dependencies
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo rm -f /etc/apt/apt.conf.d/docker-clean
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            build-essential \
+            curl wget file patchelf rpm
+
+      # 2. Setup Node & restore npm cache BEFORE modifying package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci --prefer-offline --no-audit
+
+      # 3. Setup Rust & restore Cargo cache BEFORE modifying Cargo.toml version
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri"
+          key: ${{ matrix.artifact }}
+          cache-on-failure: true
+
+      # 4. Now apply the dynamic build version so it never busts the dependency caches
       - name: Apply version
         id: version
         shell: bash
@@ -140,34 +181,6 @@ jobs:
           console.log(`Glacier Dock version -> ${v}`);
           NODE
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-
-      - name: Install Linux build dependencies
-        if: startsWith(matrix.os, 'ubuntu')
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libwebkit2gtk-4.1-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            libxdo-dev \
-            libssl-dev \
-            build-essential \
-            curl wget file patchelf rpm
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: "./src-tauri -> target"
-          key: ${{ matrix.artifact }}
-
-      - name: Install frontend dependencies
-        run: npm ci
 
       - name: Disable macOS Spotlight indexing for DMG bundling
         if: startsWith(matrix.os, 'macos')

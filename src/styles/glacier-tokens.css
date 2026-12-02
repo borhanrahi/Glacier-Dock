@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* The liquid-glass components style themselves with Tailwind's `dark:` variant.
+   Windows decide their own surface (Settings is always dark), so dark mode is a
+   class on the window root rather than the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
  * glacier-tokens.css
  * Single :root custom-property sheet for Glacier Dock.
@@ -224,24 +229,6 @@ select {
 
 *::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.4);
-}
-
-/* Custom modern range slider thumb for Settings controls */
-.glacier-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 9999px;
-  background: #f8fafc;
-  border: 2px solid var(--glacier-accent, #38bdf8);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-  cursor: pointer;
-  transition: transform 120ms ease;
-}
-
-.glacier-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
 }
 
 /* Bleed-free obsidian glass surface for standalone floating panels. */

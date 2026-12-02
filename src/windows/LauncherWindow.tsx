@@ -5,6 +5,7 @@ import { Check, Plus, Search, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
 import { AppGlyph } from "../components/AppGlyph";
+import { GlassButton, GlassTabs } from "@/components/liquid-glass";
 import { MAC_MODAL_SPRING, useWindowMotion } from "../sdk/motion";
 import {
   CATEGORIES,
@@ -86,6 +87,32 @@ export default function LauncherWindow() {
     [pinned],
   );
 
+  const filterTabs = useMemo(
+    () =>
+      (
+        [
+          { id: "all", label: "All", count: apps.length },
+          { id: "pinned", label: "Pinned", count: pinned.length },
+          ...nonEmptyCategories.map((cat) => ({
+            id: cat,
+            label: cat,
+            count: grouped.get(cat)?.length ?? 0,
+          })),
+        ] as Array<{ id: FilterTab; label: string; count: number }>
+      ).map((pill) => ({
+        value: pill.id,
+        label: (
+          <span className="flex items-center gap-1.5">
+            {pill.label}
+            <span className="text-[10px] font-normal tabular-nums opacity-60">
+              {pill.count}
+            </span>
+          </span>
+        ),
+      })),
+    [apps.length, pinned.length, nonEmptyCategories, grouped],
+  );
+
   const filtered = useMemo(() => {
     if (query.trim()) return searchApps(apps, query, 84);
     if (filter === "all") return apps;
@@ -152,7 +179,7 @@ export default function LauncherWindow() {
           transition={MAC_MODAL_SPRING}
           onKeyDown={onKeyDown}
           tabIndex={-1}
-          className="glacier-panel-glass relative flex h-full w-full flex-col overflow-hidden rounded-[20px] outline-none will-change-transform"
+          className="glacier-panel-glass dark relative flex h-full w-full flex-col overflow-hidden rounded-[20px] outline-none will-change-transform"
         >
           <span className="glacier-dock-sheen" aria-hidden />
 
@@ -170,59 +197,29 @@ export default function LauncherWindow() {
               className="h-7 flex-1 bg-transparent text-[13.5px] text-slate-100 outline-none placeholder:text-slate-500"
             />
             {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                className="rounded-md bg-white/[0.06] px-2 py-0.5 text-[10.5px] text-slate-300 hover:bg-white/[0.12]"
-              >
+              <GlassButton size="sm" onClick={() => setQuery("")}>
                 Clear
-              </button>
+              </GlassButton>
             )}
             <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[10.5px] font-medium tabular-nums text-slate-400">
               {filtered.length} apps
             </span>
-            <button
-              type="button"
-              title="Close (Esc)"
-              onClick={dismiss}
-              className="grid size-7 place-items-center rounded-full bg-white/[0.06] text-slate-300 transition hover:bg-white/[0.14] hover:text-white"
-            >
+            <GlassButton size="sm" aria-label="Close (Esc)" onClick={dismiss} className="w-8 !px-0">
               <X className="size-3.5" />
-            </button>
+            </GlassButton>
           </div>
 
           {!query.trim() && (
-            <div className="glacier-no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-white/[0.05] px-5 py-2.5">
-              {(
-                [
-                  { id: "all", label: "All", count: apps.length },
-                  { id: "pinned", label: "Pinned", count: pinned.length },
-                  ...nonEmptyCategories.map((cat) => ({
-                    id: cat,
-                    label: cat,
-                    count: grouped.get(cat)?.length ?? 0,
-                  })),
-                ] as Array<{ id: FilterTab; label: string; count: number }>
-              ).map((pill) => {
-                const active = filter === pill.id;
-                return (
-                  <button
-                    key={pill.id}
-                    type="button"
-                    onClick={() => setFilter(pill.id)}
-                    className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] transition ${
-                      active
-                        ? "bg-sky-400/18 font-medium text-sky-200 ring-1 ring-sky-400/35"
-                        : "bg-white/[0.04] text-slate-400 hover:bg-white/[0.08] hover:text-slate-200"
-                    }`}
-                  >
-                    <span>{pill.label}</span>
-                    <span className={`text-[10px] tabular-nums ${active ? "text-sky-300/80" : "text-slate-500"}`}>
-                      {pill.count}
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="glacier-no-scrollbar shrink-0 overflow-x-auto border-b border-white/[0.05] px-5 py-2.5">
+              <GlassTabs
+                aria-label="Filter apps"
+                value={filter}
+                onValueChange={setFilter}
+                size="sm"
+                className="w-max"
+                highlightClassName="bg-slate-300 dark:bg-neutral-700"
+                options={filterTabs}
+              />
             </div>
           )}
 

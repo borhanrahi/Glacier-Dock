@@ -10,6 +10,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { AnimatePresence, motion } from "motion/react";
 
+import { GlassButton } from "@/components/liquid-glass";
+
 import glacier, { type InstalledWidget } from "../sdk/bridge";
 import { MAC_MODAL_SPRING, useWindowMotion } from "../sdk/motion";
 import {
@@ -152,7 +154,7 @@ export default function WidgetGalleryWindow() {
           transition={MAC_MODAL_SPRING}
           className="relative h-full w-full will-change-transform"
         >
-          <div className="glacier-modal-glass relative flex h-full w-full flex-col overflow-hidden rounded-2xl text-[var(--glacier-text)]">
+          <div className="glacier-modal-glass dark relative flex h-full w-full flex-col overflow-hidden rounded-2xl text-[var(--glacier-text)]">
             <span className="glacier-dock-sheen" aria-hidden />
             <header
               data-tauri-drag-region="deep"
@@ -169,14 +171,9 @@ export default function WidgetGalleryWindow() {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                title="Close"
-                onClick={dismiss}
-                className="grid size-6 place-items-center rounded-full bg-white/10 text-[11px] transition-colors hover:bg-white/20"
-              >
+              <GlassButton size="sm" aria-label="Close" onClick={dismiss} className="w-8 !px-0">
                 ×
-              </button>
+              </GlassButton>
             </header>
 
             <div className="relative min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">

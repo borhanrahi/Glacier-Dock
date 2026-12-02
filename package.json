@@ -17,10 +17,13 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
+    "@ui-sdk/core": "^0.1.0-beta.13",
+    "@ui-sdk/react": "^0.1.0-beta.13",
     "lucide-react": "^1.74.0",
     "motion": "^14.14.0",
     "react": "^19",
-    "react-dom": "^19"
+    "react-dom": "^19",
+    "three": "^0.185.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4",

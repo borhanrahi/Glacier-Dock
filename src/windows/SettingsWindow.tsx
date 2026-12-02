@@ -6,7 +6,14 @@
  * the CSS-token theme controller, and persists through `save_config`.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { motion } from "motion/react";
@@ -21,6 +28,10 @@ import {
   SlidersHorizontal,
   Zap,
 } from "lucide-react";
+
+import { GlassButton, GlassTabs } from "@/components/liquid-glass";
+import { RangeSlider } from "@/components/liquid-glass/controls/RangeSlider";
+import { Switch } from "@/components/liquid-glass/controls/Switch";
 
 import glacier, { type InstalledWidget } from "../sdk/bridge";
 import { useAppIcon, useTelemetry } from "../sdk/hooks";
@@ -183,6 +194,10 @@ const ACCENT_SWATCHES = [
 
 /* ------------------------------------------------------------- primitives */
 
+/** Current accent, so the glass controls (which take a plain colour, not a
+ *  CSS variable) follow Settings -> Appearance. */
+const AccentContext = createContext<string>("#38BDF8");
+
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section className="mb-6">
@@ -208,29 +223,34 @@ function Toggle({
   checked: boolean;
   onChange: (next: boolean) => void;
 }) {
+  const accent = useContext(AccentContext);
   return (
-    <button
-      type="button"
-      onClick={() => onChange(!checked)}
-      className="flex w-full items-center justify-between gap-4 rounded-xl border border-white/[0.07] bg-[#111827]/80 px-3.5 py-2.5 text-left transition hover:border-white/[0.13] hover:bg-[#151e30]"
-    >
-      <span className="min-w-0">
+    <div className="flex w-full items-center justify-between gap-4 rounded-xl border border-white/[0.07] bg-[#111827]/80 px-3.5 py-2 text-left transition-colors hover:border-white/[0.13] hover:bg-[#151e30]">
+      <span
+        role="button"
+        tabIndex={0}
+        onClick={() => onChange(!checked)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          onChange(!checked);
+        }}
+        className="min-w-0 cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[var(--glacier-accent)]"
+      >
         <span className="block text-[12.5px] font-medium text-slate-100">{label}</span>
         {hint && <span className="mt-0.5 block text-[11px] leading-snug text-slate-400">{hint}</span>}
       </span>
-      <span
-        className="relative h-5 w-9 shrink-0 rounded-full transition-all duration-200"
-        style={{
-          background: checked ? "var(--glacier-accent)" : "rgba(255,255,255,0.14)",
-          boxShadow: checked ? "0 0 12px rgba(56, 189, 248, 0.35)" : "none",
-        }}
-      >
-        <span
-          className="absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-[left] duration-200"
-          style={{ left: checked ? 18 : 2 }}
+      <span className="shrink-0">
+        <Switch
+          checked={checked}
+          onChange={onChange}
+          label=""
+          size="md"
+          theme="dark"
+          color={accent}
         />
       </span>
-    </button>
+    </div>
   );
 }
 
@@ -251,9 +271,9 @@ function Slider({
   suffix?: string;
   onChange: (next: number) => void;
 }) {
-  const pct = max > min ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0;
+  const accent = useContext(AccentContext);
   return (
-    <label className="block rounded-xl border border-white/[0.07] bg-[#111827]/80 px-3.5 py-2.5 transition hover:border-white/[0.13]">
+    <div className="rounded-xl border border-white/[0.07] bg-[#111827]/80 px-3.5 pb-1.5 pt-2.5 transition-colors hover:border-white/[0.13]">
       <span className="flex items-center justify-between text-[12px]">
         <span className="font-medium text-slate-100">{label}</span>
         <span className="rounded-md bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium tabular-nums text-sky-300">
@@ -261,19 +281,21 @@ function Slider({
           {suffix}
         </span>
       </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className="glacier-slider mt-2.5 h-1.5 w-full cursor-pointer appearance-none rounded-full outline-none"
-        style={{
-          background: `linear-gradient(to right, var(--glacier-accent) 0%, var(--glacier-accent) ${pct}%, rgba(255,255,255,0.12) ${pct}%, rgba(255,255,255,0.12) 100%)`,
-        }}
-      />
-    </label>
+      <div className="mt-1 [&>*]:max-w-none">
+        <RangeSlider
+          value={value}
+          onChange={onChange}
+          min={min}
+          max={max}
+          step={step}
+          label=""
+          showValue={false}
+          size="sm"
+          theme="dark"
+          color={accent}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -287,22 +309,15 @@ function Segmented<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <div className="flex gap-1 rounded-xl border border-white/[0.07] bg-[#0d1320] p-1">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          onClick={() => onChange(option.value)}
-          className={`flex-1 rounded-lg px-2.5 py-1.5 text-[11.5px] transition-colors ${
-            value === option.value
-              ? "bg-sky-400/15 font-semibold text-sky-200 ring-1 ring-sky-400/35 shadow-sm"
-              : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
-          }`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
+    <GlassTabs
+      aria-label={options.map((option) => option.label).join(" / ")}
+      value={value}
+      onValueChange={onChange}
+      size="sm"
+      className="w-full justify-between"
+      highlightClassName="bg-slate-400/35 dark:bg-neutral-700"
+      options={options.map((option) => ({ value: option.value, label: option.label }))}
+    />
   );
 }
 
@@ -379,7 +394,8 @@ export default function SettingsWindow() {
   };
 
   return (
-    <div className="relative flex h-screen w-screen overflow-hidden bg-[#0b101b] text-slate-100">
+    <AccentContext.Provider value={cfg?.appearance.accent ?? "#38BDF8"}>
+    <div className="dark relative flex h-screen w-screen overflow-hidden bg-[#0b101b] text-slate-100">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
@@ -452,20 +468,15 @@ export default function SettingsWindow() {
             <p className="text-[11px] text-slate-400">{status}</p>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            <GlassButton
+              size="sm"
               onClick={() => glacier.system.launcher().catch(() => {})}
-              className="rounded-lg border border-white/[0.08] bg-white/[0.05] px-3 py-1.5 text-[11.5px] font-medium text-slate-200 transition hover:bg-white/[0.10]"
             >
               Launchpad
-            </button>
-            <button
-              type="button"
-              onClick={() => glacier.system.hide().catch(() => {})}
-              className="rounded-lg border border-white/[0.08] bg-white/[0.05] px-3 py-1.5 text-[11.5px] font-medium text-slate-200 transition hover:bg-white/[0.10]"
-            >
+            </GlassButton>
+            <GlassButton size="sm" onClick={() => glacier.system.hide().catch(() => {})}>
               Close
-            </button>
+            </GlassButton>
           </div>
         </header>
 
@@ -503,8 +514,8 @@ export default function SettingsWindow() {
             {dirty ? "Unsaved changes" : "All changes saved"} · {WIDGETS.length} widgets in the catalog
           </span>
           <div className="flex gap-2">
-            <button
-              type="button"
+            <GlassButton
+              size="sm"
               onClick={() =>
                 invoke<SettingsConfig>("reset_config")
                   .then((reset) => {
@@ -514,34 +525,35 @@ export default function SettingsWindow() {
                   })
                   .catch(() => {})
               }
-              className="rounded-lg border border-white/[0.08] bg-white/[0.05] px-3 py-1.5 text-[11.5px] font-medium text-slate-200 transition hover:bg-white/[0.10]"
             >
               Restore defaults
-            </button>
-            <button
-              type="button"
-              onClick={() => invoke<SettingsConfig>("get_config").then((loaded) => {
-                setCfg(loaded);
-                setDirty(false);
-                setStatus("Reverted");
-              })}
-              className="rounded-lg border border-white/[0.08] bg-white/[0.05] px-3 py-1.5 text-[11.5px] font-medium text-slate-200 transition hover:bg-white/[0.10]"
+            </GlassButton>
+            <GlassButton
+              size="sm"
+              onClick={() =>
+                invoke<SettingsConfig>("get_config").then((loaded) => {
+                  setCfg(loaded);
+                  setDirty(false);
+                  setStatus("Reverted");
+                })
+              }
             >
               Revert
-            </button>
-            <button
-              type="button"
+            </GlassButton>
+            <GlassButton
+              size="sm"
+              material="tinted"
               disabled={!dirty}
               onClick={save}
-              className="rounded-lg px-3.5 py-1.5 text-[11.5px] font-semibold text-slate-950 transition hover:brightness-110 disabled:opacity-35"
-              style={{ background: "var(--glacier-accent)" }}
+              className="bg-[var(--glacier-accent)] font-semibold text-slate-950"
             >
               Save changes
-            </button>
+            </GlassButton>
           </div>
         </footer>
       </main>
     </div>
+    </AccentContext.Provider>
   );
 }
 

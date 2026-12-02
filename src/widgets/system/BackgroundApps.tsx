@@ -38,6 +38,8 @@ function SmallIcon({ path, name }: { path: string | null; name: string }) {
 
 export default function BackgroundApps() {
   const [apps, setApps] = useState<TrayApp[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     invoke<TrayApp[]>("tray_apps")
@@ -71,13 +73,24 @@ export default function BackgroundApps() {
     return () => window.clearInterval(id);
   }, [load]);
 
-  const restore = (app: TrayApp) => {
-    invoke("restore_tray_app", {
-      pid: app.pid,
-      hwnd: app.hwnd,
-      exePath: app.exePath,
-    }).catch(() => {});
-    closeHost();
+  const restore = async (app: TrayApp) => {
+    const key = appKey(app);
+    if (busy) return;
+    setBusy(key);
+    setError(null);
+    try {
+      // Wait for the focus/relaunch to finish so the panel only closes when
+      // the app actually came back, and the click never blocks the UI thread.
+      await invoke("restore_tray_app", {
+        pid: app.pid,
+        hwnd: app.hwnd,
+        exePath: app.exePath,
+      });
+      closeHost();
+    } catch (err) {
+      setError(String(err));
+      setBusy(null);
+    }
   };
 
   return (
@@ -85,7 +98,7 @@ export default function BackgroundApps() {
       <span className="glacier-dock-sheen" aria-hidden />
 
       <header
-        data-tauri-drag-region="deep"
+        data-tauri-drag-region
         className="relative flex cursor-move items-center gap-2 border-b border-white/[0.07] px-3 py-2"
       >
         <span className="min-w-0 flex-1 leading-tight">
@@ -108,24 +121,37 @@ export default function BackgroundApps() {
       </header>
 
       <div className="relative min-h-0 flex-1 overflow-y-auto p-1.5">
+        {error && (
+          <div className="mx-1 mb-1 rounded-md bg-rose-500/15 px-2 py-1 text-[10px] leading-snug text-rose-200">
+            {error}
+          </div>
+        )}
         {apps.length === 0 ? (
           <div className="flex h-full items-center justify-center px-3 text-center text-[11px] opacity-45">
             No hidden icons
           </div>
         ) : (
           <div className="space-y-0.5">
-            {apps.map((app) => (
-              <button
-                key={appKey(app)}
-                type="button"
-                title={`Restore ${app.name}`}
-                onClick={() => restore(app)}
-                className="flex w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-left text-[11px] transition-colors hover:bg-white/[0.09] active:bg-white/[0.14]"
-              >
-                <SmallIcon path={app.exePath} name={app.name} />
-                <span className="min-w-0 flex-1 truncate opacity-90">{app.name}</span>
-              </button>
-            ))}
+            {apps.map((app) => {
+              const key = appKey(app);
+              const pending = busy === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  title={`Restore ${app.name}`}
+                  disabled={busy !== null}
+                  onClick={() => void restore(app)}
+                  className={`flex w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-left text-[11px] transition-colors hover:bg-white/[0.09] active:bg-white/[0.14] ${busy !== null && !pending ? "opacity-40" : ""} ${pending ? "bg-white/[0.09]" : ""}`}
+                >
+                  <SmallIcon path={app.exePath} name={app.name} />
+                  <span className="min-w-0 flex-1 truncate opacity-90">{app.name}</span>
+                  {pending && (
+                    <span className="size-3 shrink-0 animate-spin rounded-full border border-white/25 border-t-white/80" />
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

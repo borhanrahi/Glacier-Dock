@@ -235,7 +235,7 @@ select {
 .glacier-panel-glass {
   background:
     radial-gradient(ellipse 85% 45% at 50% -10%, rgba(56, 189, 248, 0.13), transparent 65%),
-    linear-gradient(180deg, rgba(13, 18, 30, 0.96) 0%, rgba(8, 11, 19, 0.98) 100%);
+    linear-gradient(180deg, rgba(13, 18, 30, 0.985) 0%, rgba(8, 11, 19, 0.995) 100%);
   box-shadow:
     0 24px 60px rgba(0, 0, 0, 0.65),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -244,9 +244,13 @@ select {
 }
 
 /* Modals, flyouts and popovers use the same glass material as the dock with
-   a soft contact shadow and subtle hairline border. */
+   a soft contact shadow and subtle hairline border. WebView2 cannot blur the
+   desktop behind a transparent window, so the panel needs an almost opaque
+   base under the themed gradient or desktop content shows through the UI. */
 .glacier-modal-glass {
-  background: var(--glacier-dock-bg, var(--glacier-surface));
+  background:
+    linear-gradient(180deg, rgba(12, 17, 28, 0.94) 0%, rgba(7, 10, 17, 0.97) 100%),
+    var(--glacier-dock-bg, var(--glacier-surface));
   backdrop-filter: blur(var(--glacier-blur)) saturate(var(--glacier-saturation));
   box-shadow:
     var(--glacier-shadow),

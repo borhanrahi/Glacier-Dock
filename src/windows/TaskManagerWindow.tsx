@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AnimatePresence, motion } from "motion/react";
 
+import WindowControls from "../components/WindowControls";
 import { MAC_MODAL_SPRING, MAC_TAB_SPRING, useWindowMotion } from "../sdk/motion";
 import { appHue, initials } from "../utils/apps";
 
@@ -200,7 +200,7 @@ export default function TaskManagerWindow() {
           className="glacier-panel-glass relative flex h-full w-full flex-col overflow-hidden rounded-[18px] will-change-transform"
         >
           <span className="glacier-dock-sheen" aria-hidden />
-          <header data-tauri-drag-region="deep" className="flex cursor-move items-center gap-3 border-b border-white/10 px-4 py-2.5">
+          <header data-tauri-drag-region className="flex cursor-move items-center gap-3 border-b border-white/10 px-4 py-2.5">
             <span className="text-xs font-semibold tracking-wide">Glacier Activity Monitor</span>
             <nav className="ml-3 flex gap-1">
               {TABS.map((entry) => {
@@ -233,24 +233,12 @@ export default function TaskManagerWindow() {
             <span className="ml-auto text-[9px] tabular-nums opacity-50">
               {snapshot.processes.length} processes
             </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                title="Minimize"
-                onClick={() => getCurrentWindow().minimize().catch(() => {})}
-                className="grid size-6 place-items-center rounded-md bg-white/10 text-xs hover:bg-white/20"
-              >
-                −
-              </button>
-              <button
-                type="button"
-                title="Close"
-                onClick={dismiss}
-                className="grid size-6 place-items-center rounded-md bg-white/10 text-xs hover:bg-red-500/35"
-              >
-                ×
-              </button>
-            </div>
+            {/* Same liquid-glass chrome as Settings; no boxy caption buttons. */}
+            <WindowControls
+              showMaximize={false}
+              onClose={dismiss}
+              className="ml-1"
+            />
           </header>
 
       <div className="grid grid-cols-2 gap-3 px-4 py-2">

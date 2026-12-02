@@ -16,9 +16,9 @@ use windows::Win32::Graphics::Dwm::{
     DWM_TNP_RECTDESTINATION, DWM_TNP_SOURCECLIENTAREAONLY, DWM_TNP_VISIBLE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindow, GetWindowLongW, GetWindowTextW, IsIconic, IsWindowVisible,
-    SetForegroundWindow, ShowWindow, GWL_EXSTYLE, GW_OWNER, SW_RESTORE, WS_EX_APPWINDOW,
-    WS_EX_TOOLWINDOW,
+    EnumWindows, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextW, IsIconic,
+    IsWindowVisible, SetForegroundWindow, ShowWindow, GWL_EXSTYLE, GW_OWNER, SW_RESTORE,
+    WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 
 #[derive(Clone, Debug, Serialize)]
@@ -77,6 +77,18 @@ pub fn detach(preview: isize) {
             let _ = DwmUnregisterThumbnail(thumbnail);
         }
     }
+}
+
+/// Physical pixel size of a top-level window, used to size the preview popup
+/// to the thumbnail's aspect ratio instead of stretching/cropping it.
+pub fn window_size(hwnd: isize) -> Option<(i32, i32)> {
+    let mut rect = RECT::default();
+    unsafe {
+        GetWindowRect(HWND(hwnd as *mut _), &mut rect).ok()?;
+    }
+    let width = rect.right - rect.left;
+    let height = rect.bottom - rect.top;
+    (width > 0 && height > 0).then_some((width, height))
 }
 
 pub fn app_windows() -> Vec<AppWindowState> {

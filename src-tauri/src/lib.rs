@@ -501,10 +501,16 @@ fn process_snapshot() -> serde_json::Value {
 
 /// Third-party apps minimized to a window or hidden in the Windows tray overflow.
 #[tauri::command]
-fn tray_apps() -> serde_json::Value {
+async fn tray_apps() -> serde_json::Value {
     #[cfg(windows)]
     {
-        return serde_json::to_value(win32::tray_apps::list()).unwrap_or_default();
+        // Enumerating windows, registry and the process table takes tens of
+        // milliseconds; keep it off the main thread so the panel stays smooth.
+        return tauri::async_runtime::spawn_blocking(|| {
+            serde_json::to_value(win32::tray_apps::list()).unwrap_or_default()
+        })
+        .await
+        .unwrap_or_else(|_| serde_json::json!([]));
     }
     #[cfg(not(windows))]
     {
@@ -513,16 +519,20 @@ fn tray_apps() -> serde_json::Value {
 }
 
 #[tauri::command]
-fn restore_tray_app(pid: u32, hwnd: isize, exe_path: Option<String>) -> Result<(), String> {
+async fn restore_tray_app(pid: u32, hwnd: isize, exe_path: Option<String>) -> Result<(), String> {
     #[cfg(windows)]
     {
-        if win32::dwm_preview::focus_hwnd_or_pid(hwnd, pid) {
-            return Ok(());
-        }
-        if let Some(path) = exe_path.filter(|p| !p.is_empty()) {
-            return win32::apps::launch(&path);
-        }
-        return Err("could not restore application".into());
+        tauri::async_runtime::spawn_blocking(move || {
+            if win32::dwm_preview::focus_hwnd_or_pid(hwnd, pid) {
+                return Ok(());
+            }
+            if let Some(path) = exe_path.filter(|p| !p.is_empty()) {
+                return win32::apps::launch(&path);
+            }
+            Err("could not restore application".into())
+        })
+        .await
+        .map_err(|e| e.to_string())?
     }
     #[cfg(not(windows))]
     {
@@ -759,16 +769,45 @@ async fn show_app_preview(app: AppHandle, pid: u32, x: Option<f64>) {
             hide_app_preview(app);
             return;
         };
-        let Some(window) = ensure_window_hidden(&app, "preview", "Preview", 280.0, 180.0, "", false) else {
+        // Match the popup to the source window's aspect ratio so the live
+        // thumbnail fills it instead of being cropped to a fixed 280x180 box.
+        let (mut width, mut height) = (320.0_f64, 200.0_f64);
+        if let Some((source_width, source_height)) =
+            win32::dwm_preview::window_size(target.hwnd)
+        {
+            const MAX_WIDTH: f64 = 360.0;
+            const MAX_HEIGHT: f64 = 240.0;
+            let aspect = source_width as f64 / source_height as f64;
+            if aspect >= MAX_WIDTH / MAX_HEIGHT {
+                width = MAX_WIDTH;
+                height = (MAX_WIDTH / aspect).clamp(120.0, MAX_HEIGHT);
+            } else {
+                height = MAX_HEIGHT;
+                width = (MAX_HEIGHT * aspect).clamp(180.0, MAX_WIDTH);
+            }
+        }
+        let width = width.round();
+        let height = height.round();
+        let Some(window) = ensure_window_hidden(&app, "preview", "Preview", width, height, "", false) else {
             return;
         };
-        position_above_dock(&window, 280.0, 180.0, x);
+        let _ = window.set_size(tauri::LogicalSize::new(width, height));
+        position_above_dock(&window, width, height, x);
         let Ok(preview_hwnd) = window.hwnd() else {
             return;
         };
-        if let Err(err) =
-            win32::dwm_preview::attach(preview_hwnd.0 as isize, target.hwnd, 280, 180)
-        {
+        // DWM composites the thumbnail in physical pixels; using the logical
+        // size left the right/bottom of the preview cut off on scaled displays.
+        let (physical_width, physical_height) = window
+            .inner_size()
+            .map(|size| (size.width, size.height))
+            .unwrap_or((width as u32, height as u32));
+        if let Err(err) = win32::dwm_preview::attach(
+            preview_hwnd.0 as isize,
+            target.hwnd,
+            physical_width,
+            physical_height,
+        ) {
             eprintln!("glacier: preview failed: {err}");
             let _ = window.hide();
         } else {

@@ -11,7 +11,17 @@ import { Maximize2, Minimize2, Minus, X } from "lucide-react";
 
 import { GlassButton } from "@/components/liquid-glass";
 
-export function WindowControls({ className = "" }: { className?: string }) {
+export function WindowControls({
+  className = "",
+  showMaximize = true,
+  onClose,
+}: {
+  className?: string;
+  /** Utility windows such as the Activity Monitor are fixed-size. */
+  showMaximize?: boolean;
+  /** Custom dismissal (e.g. animated hide) instead of an immediate hide. */
+  onClose?: () => void;
+}) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -36,8 +46,10 @@ export function WindowControls({ className = "" }: { className?: string }) {
   const run = (action: "minimize" | "toggle" | "close") => {
     const win = getCurrentWindow();
     if (action === "minimize") win.minimize().catch(() => {});
-    else if (action === "close") win.hide().catch(() => {});
-    else if (maximized) win.unmaximize().catch(() => {});
+    else if (action === "close") {
+      if (onClose) onClose();
+      else win.hide().catch(() => {});
+    } else if (maximized) win.unmaximize().catch(() => {});
     else win.maximize().catch(() => {});
   };
 
@@ -51,14 +63,16 @@ export function WindowControls({ className = "" }: { className?: string }) {
         icon={<Minus />}
         onClick={() => run("minimize")}
       />
-      <GlassButton
-        size="sm"
-        className="w-8 !px-0"
-        aria-label={maximized ? "Restore" : "Maximize"}
-        title={maximized ? "Restore" : "Maximize"}
-        icon={maximized ? <Minimize2 /> : <Maximize2 />}
-        onClick={() => run("toggle")}
-      />
+      {showMaximize && (
+        <GlassButton
+          size="sm"
+          className="w-8 !px-0"
+          aria-label={maximized ? "Restore" : "Maximize"}
+          title={maximized ? "Restore" : "Maximize"}
+          icon={maximized ? <Minimize2 /> : <Maximize2 />}
+          onClick={() => run("toggle")}
+        />
+      )}
       <GlassButton
         size="sm"
         className="w-8 !px-0 hover:text-rose-200"

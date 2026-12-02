@@ -184,7 +184,7 @@ export default function LauncherWindow() {
           <span className="glacier-dock-sheen" aria-hidden />
 
           <div
-            data-tauri-drag-region="deep"
+            data-tauri-drag-region
             className="flex cursor-move items-center gap-3 border-b border-white/[0.08] px-5 py-3.5"
           >
             <Search className="size-4 shrink-0 text-slate-400" />
